@@ -71,8 +71,10 @@ def _build_csv(rows, columns=None, include_header=True):
 				cleaned.append("")
 			elif isinstance(val, Decimal):
 				cleaned.append(format(val, "f"))
-			elif isinstance(val, (date, datetime)):
-				cleaned.append(val.isoformat())
+			elif isinstance(val, datetime):
+				cleaned.append(val.date().strftime("%d-%m-%Y") if val.time() == datetime.min.time() else val.isoformat())
+			elif isinstance(val, date):
+				cleaned.append(val.strftime("%d-%m-%Y"))
 			else:
 				cleaned.append(str(val))
 		writer.writerow(cleaned)
@@ -136,8 +138,11 @@ def download_transactions():
 	try:
 		count_rows = execute_dr_query("SELECT COUNT(*) " + base_join, params)
 		total = count_rows[0][0] if count_rows else 0
-	except Exception:
+	except Exception as e:
 		frappe.log_error(frappe.get_traceback(), "Transaction Count Error")
+		err = str(e)
+		if "connect" in err.lower() or "timeout" in err.lower() or "connection" in err.lower():
+			frappe.throw("Unable to connect to DR Database. Check VPN/network and try again.")
 		frappe.throw("The report could not be generated. Try again in a moment.")
 
 	if total == 0:
@@ -165,8 +170,11 @@ def download_transactions():
 	"""
 	try:
 		columns, rows = execute_dr_query(data_sql, params, return_columns=True)
-	except Exception:
+	except Exception as e:
 		frappe.log_error(frappe.get_traceback(), "Transaction Data Error")
+		err = str(e)
+		if "connect" in err.lower() or "timeout" in err.lower() or "connection" in err.lower():
+			frappe.throw("Unable to connect to DR Database. Check VPN/network and try again.")
 		frappe.throw("The report could not be generated. Try again in a moment.")
 
 	csv_content = _build_csv(rows, columns=columns, include_header=(offset == 0))

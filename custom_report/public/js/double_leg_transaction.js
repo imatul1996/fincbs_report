@@ -473,7 +473,7 @@ fields.start.input.addEventListener("input", () => setError("start", ""));
 fields.end.input.addEventListener("input", () => setError("end", ""));
 
 // DB Connectivity Status (Admin only)
-const dbToggle = document.getElementById("db-status-toggle");
+let dbToggle = document.getElementById("db-status-toggle");
 const dbDetails = document.getElementById("db-status-details");
 const dbIcon = document.getElementById("db-status-icon");
 const dbDot = document.getElementById("db-status-dot");
