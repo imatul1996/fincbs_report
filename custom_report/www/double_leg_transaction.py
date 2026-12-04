@@ -64,15 +64,22 @@ def _build_csv(rows, columns=None, include_header=True):
 	if include_header and columns:
 		writer.writerow(columns)
 
+	date_only_cols = {"lchg_time", "rcre_time", "entry_date", "pstd_date", "vfd_date"}
+
 	for row in rows:
 		cleaned = []
-		for val in row:
+		for idx, val in enumerate(row):
+			col = (columns[idx] if columns and idx < len(columns) else "") or ""
+			col_key = str(col).strip().lower()
 			if val is None:
 				cleaned.append("")
 			elif isinstance(val, Decimal):
 				cleaned.append(format(val, "f"))
 			elif isinstance(val, datetime):
-				cleaned.append(val.date().strftime("%d-%m-%Y") if val.time() == datetime.min.time() else val.isoformat())
+				if val.time() == datetime.min.time() or col_key in date_only_cols or col_key.endswith("_date"):
+					cleaned.append(val.date().strftime("%d-%m-%Y"))
+				else:
+					cleaned.append(val.isoformat())
 			elif isinstance(val, date):
 				cleaned.append(val.strftime("%d-%m-%Y"))
 			else:
