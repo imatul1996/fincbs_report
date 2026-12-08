@@ -1567,41 +1567,12 @@
 							<div id="staff-status-badge" class="status-badge">Checking...</div>
 						</div>
 
-						<div class="designation-chips" style="margin-bottom: 25px; margin-top: 0;">
-							<div class="chip clickable" data-role="BDE" title="Click to view BDE list" onclick="BranchManagerProfile.openDesignationQuickList('BDE')">
-								<div
-									style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px;">
-									<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-										stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-										<circle cx="12" cy="7" r="4"></circle>
-									</svg>
-									<span class="chip-label" style="margin:0">BDE</span>
+						<div class="designation-chips" id="budgeted-designation-chips" style="margin-bottom: 25px; margin-top: 0;">
+							<div class="chip">
+								<div style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px;">
+									<span class="chip-label" style="margin:0">--</span>
 								</div>
-								<span class="chip-value" id="bde-chip-val">--</span>
-							</div>
-							<div class="chip clickable" data-role="BDO" title="Click to view BDO list" onclick="BranchManagerProfile.openDesignationQuickList('BDO')">
-								<div
-									style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px;">
-									<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-										stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<rect x="2" y="7" width="20" height="14" rx="2" ry="2"></rect>
-										<path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"></path>
-									</svg>
-									<span class="chip-label" style="margin:0">BDO</span>
-								</div>
-								<span class="chip-value" id="bdo-chip-val">--</span>
-							</div>
-							<div class="chip clickable" data-role="RO" title="Click to view RO list" onclick="BranchManagerProfile.openDesignationQuickList('RO')">
-								<div
-									style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px;">
-									<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-										stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-										<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-									</svg>
-									<span class="chip-label" style="margin:0">RO</span>
-								</div>
-								<span class="chip-value" id="ro-chip-val">--</span>
+								<span class="chip-value">--</span>
 							</div>
 						</div>
 
@@ -4007,9 +3978,7 @@
 					actualLabelVal: document.getElementById("actual-label-val"),
 
 					// Designation Chips
-					bdeChip: document.getElementById("bde-chip-val"),
-					bdoChip: document.getElementById("bdo-chip-val"),
-					roChip: document.getElementById("ro-chip-val"),
+					budgetedDesignationChips: document.getElementById("budgeted-designation-chips"),
 					// --------------------------------------
 
 					// --- Category Section Elements ---
@@ -4381,6 +4350,63 @@
 					}
 				},
 
+				getDesignationAbbreviation(name) {
+					const raw = String(name || "").trim();
+					if (!raw) return "--";
+					const upper = raw.toUpperCase();
+					const known = {
+						"BRANCH MANAGER": "BM",
+						"BRANCH OPERATION MANAGER": "BOM",
+						"ASSISTANT BRANCH MANAGER": "ABM",
+						"BLOCK DEVELOPMENT OFFICER": "BDO",
+						"BUSINESS DEVELOPMENT EXECUTIVE": "BDE",
+						"RELATIONSHIP OFFICER": "RO",
+						"ZONAL OFFICER": "ZO",
+						"CLUSTER HEAD": "CH",
+						"AREA MANAGER": "AM",
+						"REGIONAL MANAGER": "RM"
+					};
+					if (known[upper]) return known[upper];
+					const parts = raw.split(/[\s\/-]+/).filter(Boolean);
+					if (parts.length === 1) return parts[0].slice(0, 3).toUpperCase();
+					return parts.map((p) => p[0]).join("").toUpperCase().slice(0, 5);
+				},
+
+				renderBudgetedDesignationChips(rows) {
+					const container = this.el.budgetedDesignationChips;
+					if (!container) return;
+					const esc = (v) => String(v ?? "")
+						.replace(/&/g, "&amp;")
+						.replace(/</g, "&lt;")
+						.replace(/>/g, "&gt;")
+						.replace(/"/g, "&quot;")
+						.replace(/'/g, "&#39;");
+					const list = Array.isArray(rows) ? rows : [];
+					if (!list.length) {
+						container.innerHTML = `
+							<div class="chip">
+								<div style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px;">
+									<span class="chip-label" style="margin:0">--</span>
+								</div>
+								<span class="chip-value">0</span>
+							</div>`;
+						return;
+					}
+					container.innerHTML = list.map((row) => {
+						const designation = String(row.designation || "").trim();
+						const abbr = this.getDesignationAbbreviation(designation);
+						const count = this.formatIndianNumber(parseFloat(row.staff_budget || 0));
+						const title = esc(designation || abbr);
+						return `
+							<div class="chip" title="${title}">
+								<div style="display: flex; align-items: center; justify-content: center; gap: 4px; margin-bottom: 4px;">
+									<span class="chip-label" style="margin:0">${esc(abbr)}</span>
+								</div>
+								<span class="chip-value">${count}</span>
+							</div>`;
+					}).join("");
+				},
+
 				formatAmount(value) {
 					const formatted = this.formatCurrency(value);
 					if (formatted === "--") return "--";
@@ -4542,9 +4568,7 @@
 					// Set Text Values
 					this.el.budgetLabelVal.textContent = this.formatIndianNumber(budget);
 					this.el.actualLabelVal.textContent = this.formatIndianNumber(actual);
-					this.el.bdeChip.textContent = this.formatIndianNumber(bdeCount);
-					this.el.bdoChip.textContent = this.formatIndianNumber(bdoCount);
-					this.el.roChip.textContent = this.formatIndianNumber(roCount);
+					this.renderBudgetedDesignationChips(d.budgeted_staff_details || []);
 
 					// Calculate Manpower Percentage
 					const mpPerc = budget > 0 ? (actual / budget * 100) : 0;
@@ -4801,9 +4825,7 @@
 							if (desig.includes("relationship officer")) roCount++;
 						});
 
-						if (this.el.bdeChip) this.el.bdeChip.textContent = this.formatIndianNumber(bdeCount);
-						if (this.el.bdoChip) this.el.bdoChip.textContent = this.formatIndianNumber(bdoCount);
-						if (this.el.roChip) this.el.roChip.textContent = this.formatIndianNumber(roCount);
+						this.renderBudgetedDesignationChips((this.state.rawData && this.state.rawData.budgeted_staff_details) || []);
 
 						this.renderManpowerDetails();
 					} catch (e) {

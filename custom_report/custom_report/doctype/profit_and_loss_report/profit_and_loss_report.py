@@ -1410,11 +1410,22 @@ def get_balance_sheet_summary(report_date=None, sol_id=None, zones=None):
 			}
 		)
 
+	def _natural_sub_schedule_key(value):
+		# Sort numbered sub-schedules as 1,2,...,10 (not lexicographic 1,10,2).
+		parts = re.split(r"(\d+)", (value or "").strip())
+		key = []
+		for part in parts:
+			if part.isdigit():
+				key.append((0, int(part), ""))
+			else:
+				key.append((1, 0, part.lower()))
+		return key
+
 	result = []
 	for num in [3, 9]:
 		if num in schedules:
 			entry = schedules[num]
-			entry["sub_schedules"].sort(key=lambda x: x["sub_schedule"])
+			entry["sub_schedules"].sort(key=lambda x: _natural_sub_schedule_key(x.get("sub_schedule")))
 			entry["total_balance"] = sum(s["total_balance"] for s in entry["sub_schedules"])
 			entry["avg_balance"] = sum(s["avg_balance"] for s in entry["sub_schedules"])
 			entry["yearly_avg_balance"] = sum(s["yearly_avg_balance"] for s in entry["sub_schedules"])

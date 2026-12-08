@@ -130,7 +130,7 @@ def get_branch_profile_data(sol_id: str):
         return {}
 
     sol_id_str = str(sol_id).strip()
-    cache_key = f"branch_profile_data_{sol_id_str}"
+    cache_key = f"branch_profile_data_v2_{sol_id_str}"
     cached = frappe.cache().get_value(cache_key)
     if cached is not None:
         return cached
@@ -169,6 +169,43 @@ def get_branch_profile_data(sol_id: str):
         profile_data["ro"] = int(c.get("ro_count") or 0)
         profile_data["staff_count"] = int(c.get("total_active_staff") or 0)
 
+    # Budgeted Staff: sum Staff Budget from Sahayog Branch child table "budgeted_staff"
+    branch_name = frappe.db.get_value("Sahayog Branch", {"sol_id": sol_id_str}, "name")
+    if not branch_name and possible_branch_values:
+        branch_name = frappe.db.get_value(
+            "Sahayog Branch",
+            {"name": ["in", list(possible_branch_values)]},
+            "name",
+        )
+    budget_rows = (
+        frappe.get_all(
+            "Budgeted Staff",
+            filters={
+                "parent": branch_name,
+                "parenttype": "Sahayog Branch",
+                "parentfield": "budgeted_staff",
+            },
+            fields=["designation", "staff_budget"],
+            order_by="idx asc",
+        )
+        if branch_name
+        else []
+    )
+    total_budgeted_staff = 0
+    budgeted_staff_details = []
+    for row in budget_rows:
+        try:
+            count = int(float(row.get("staff_budget") or 0))
+        except (TypeError, ValueError):
+            count = 0
+        total_budgeted_staff += count
+        budgeted_staff_details.append({
+            "designation": row.get("designation") or "",
+            "staff_budget": count,
+        })
+    profile_data["total_no_of_budgeted_staff"] = total_budgeted_staff
+    profile_data["budgeted_staff_details"] = budgeted_staff_details
+
     frappe.cache().set_value(cache_key, profile_data, expires_in_sec=1800)
     return profile_data
 
@@ -183,7 +220,7 @@ def get_branch_complete_profile(sol_id: str, fy: str = None):
         return {"status": "error", "message": "SOL ID is required"}
 
     sol_id_str = str(sol_id).strip()
-    cache_key = f"branch_complete_profile_v3_{sol_id_str}_{fy or 'default'}"
+    cache_key = f"branch_complete_profile_v4_{sol_id_str}_{fy or 'default'}"
     cached = frappe.cache().get_value(cache_key)
     if cached is not None:
         return cached
