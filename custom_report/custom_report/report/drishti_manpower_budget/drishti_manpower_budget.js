@@ -31,11 +31,51 @@ frappe.query_reports["Drishti Manpower budget"] = {
 	},
 
 	onload: function (report) {
+		if (!document.getElementById("drishti-manpower-budget-highlight-style")) {
+			const style = document.createElement("style");
+			style.id = "drishti-manpower-budget-highlight-style";
+			style.textContent = `
+				.dt-row:hover .dt-cell,
+				.dt-row.dt-row--highlight .dt-cell {
+					background-color: #b7e4d9 !important;
+				}
+				.dt-row:hover,
+				.dt-row.dt-row--highlight {
+					background-color: #b7e4d9 !important;
+				}
+			`;
+			document.head.appendChild(style);
+		}
+
 		$(report.page.main).off("click", ".update-budget-btn").on("click", ".update-budget-btn", function () {
 			const branch = $(this).data("branch");
 			if (!branch) return;
 			openBudgetDialog(branch, report);
 		});
+
+		// If cursor rests on a row for 7 seconds, show the same update popup.
+		let rowHoverTimer = null;
+		const clearRowHoverTimer = function () {
+			if (rowHoverTimer) {
+				clearTimeout(rowHoverTimer);
+				rowHoverTimer = null;
+			}
+		};
+		$(report.page.main)
+			.off("mouseenter.drishtiManpowerHover mouseleave.drishtiManpowerHover", ".dt-row")
+			.on("mouseenter.drishtiManpowerHover", ".dt-row", function () {
+				clearRowHoverTimer();
+				const $row = $(this);
+				rowHoverTimer = setTimeout(function () {
+					if ($(".modal.show").length) return;
+					const branch = $row.find(".update-budget-btn").data("branch");
+					if (!branch) return;
+					openBudgetDialog(branch, report);
+				}, 7000);
+			})
+			.on("mouseleave.drishtiManpowerHover", ".dt-row", function () {
+				clearRowHoverTimer();
+			});
 	},
 };
 
