@@ -1130,7 +1130,23 @@ def get_pl_summary(report_date=None, sol_id=None, zones=None):
 
 	def sched_num(s):
 		m = re.search(r"Schedule\s*(\d+)", s or "")
-		return int(m.group(1)) if m else None
+		if m:
+			return int(m.group(1))
+		schedule_key = (s or "").strip().upper().replace("DEPSOITS", "DEPOSITS")
+		aliases = {
+			"INT INC ON LOANS": 13,
+			"OTHER FEE INCOME": 14,
+			"INT EXP ON DEPOSITS": 15,
+			"INT EXP ON DEPSOITS": 15,  # tolerate existing typo
+			"OPERATING EXPENSES": 16,
+		}
+		if schedule_key in aliases:
+			return aliases[schedule_key]
+		# Misspelled variant check on original key too
+		original_key = (s or "").strip().upper()
+		if original_key in aliases:
+			return aliases[original_key]
+		return None
 
 	schedules = {}
 	combined_names = {name.lower() for name in COMBINED_SUB_SCHEDULES}
@@ -1150,8 +1166,8 @@ def get_pl_summary(report_date=None, sol_id=None, zones=None):
 			total_balance = flt(r.combined_balance)
 			monthly_balance = flt(r.combined_balance)
 		elif is_salary:
-			total_balance = flt(r.monthly_balance)
-			monthly_balance = flt(r.yearly_balance)
+			total_balance = flt(r.yearly_balance)
+			monthly_balance = flt(r.monthly_balance)
 		else:
 			total_balance = flt(r.yearly_balance)
 			monthly_balance = flt(r.monthly_balance)
@@ -1266,10 +1282,26 @@ def get_balance_sheet_summary(report_date=None, sol_id=None, zones=None):
 
 	filters = [
 		"COALESCE(schedule, '') != ''",
-		"(schedule LIKE %s OR schedule LIKE %s)",
+		"""(
+			schedule LIKE %s
+			OR schedule LIKE %s
+			OR schedule LIKE %s
+			OR schedule LIKE %s
+			OR schedule = %s
+			OR schedule = %s
+		)""",
 		"report_date BETWEEN %s AND %s",
 	]
-	params = ["%Schedule 3%", "%Schedule 9%", fy_start_str, report_date_str]
+	params = [
+		"%Schedule 3%",
+		"%Schedule 9%",
+		"%Deposit%",
+		"%Loans & Advances%",
+		"Deposit",
+		"Loans & Advances",
+		fy_start_str,
+		report_date_str,
+	]
 	if sol_id:
 		search_val = sol_id.strip()
 		if search_val.isdigit():
@@ -1386,7 +1418,14 @@ def get_balance_sheet_summary(report_date=None, sol_id=None, zones=None):
 
 	def sched_num(s):
 		m = re.search(r"Schedule\s*(\d+)", s or "")
-		return int(m.group(1)) if m else None
+		if m:
+			return int(m.group(1))
+		schedule_key = (s or "").strip().upper()
+		if schedule_key == "DEPOSIT":
+			return 3
+		if schedule_key in ("LOANS & ADVANCES", "LOANS AND ADVANCES"):
+			return 9
+		return None
 
 	schedules = {}
 	for r in rows:

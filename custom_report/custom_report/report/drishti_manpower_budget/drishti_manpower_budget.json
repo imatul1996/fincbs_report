@@ -12,7 +12,7 @@
  "idx": 0,
  "is_standard": "Yes",
  "letter_head": null,
- "modified": "2026-12-08 17:17:54.509402",
+ "modified": "2026-12-10 00:00:00",
  "modified_by": "Administrator",
  "module": "custom_report",
  "name": "Drishti Manpower budget",
@@ -23,10 +23,7 @@
  "report_type": "Script Report",
  "roles": [
   {
-   "role": "System Manager"
-  },
-  {
-   "role": "All"
+   "role": "Drishti Manpower budget"
   }
  ],
  "snapshot_report": 0,
