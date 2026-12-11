@@ -8378,7 +8378,10 @@ class DrishtiDashboard {
 						</div>
 						<div id="mis-zone-filter-row" style="display: none; margin-bottom: 10px;"></div>
 						<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 6px 0 8px; flex-wrap: wrap;">
-							<div style="font-size: 14px; font-weight: 700; color: #0d1b2a; font-family: 'Inter', sans-serif;">Balance Sheet</div>
+							<div style="font-size: 14px; font-weight: 700; color: #0d1b2a; font-family: 'Inter', sans-serif; display: flex; align-items: center; gap: 8px;">
+								<span id="pl-bs-loading-donut" class="pl-donut-loading" style="display:none;" aria-label="Loading"></span>
+								<span>Balance Sheet</span>
+							</div>
 							<div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
 								<div style="display: flex; align-items: center; gap: 8px; background: #417d81; color: #fff; padding: 5px 14px; border-radius: 6px; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 700; white-space: nowrap;"><span>Transfer Pricing Interest Monthly :</span><span id="pl-interest-val">${self.plTransferInterest != null ? dashboardInstance.formatCurrency(self.plTransferInterest) : "0.00"}</span></div>
 								<div style="display: flex; align-items: center; gap: 8px; background: #417d81; color: #fff; padding: 5px 14px; border-radius: 6px; font-family: 'Inter', sans-serif; font-size: 12px; font-weight: 700; white-space: nowrap;"><span>Transfer Pricing Interest Yearly :</span><span id="pl-interest-yearly-val">${self.plTransferInterestYearly != null ? dashboardInstance.formatCurrency(self.plTransferInterestYearly) : "0.00"}</span></div>
@@ -8388,6 +8391,7 @@ class DrishtiDashboard {
 							<thead>
 								<tr>
 									<th style="background: #f1f5f9; padding: 10px 12px; border-bottom: 1px solid #cbd5e1; font-weight: 600; font-size: 12px; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; text-align: left;">Deposits</th>
+									<th style="background: #f1f5f9; padding: 10px 12px; border-bottom: 1px solid #cbd5e1; font-weight: 600; font-size: 12px; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; text-align: right; width: 140px;">Collection</th>
 									<th style="background: #f1f5f9; padding: 10px 12px; border-bottom: 1px solid #cbd5e1; font-weight: 600; font-size: 12px; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; text-align: right; width: 220px;">EOP</th>
 									<th style="background: #f1f5f9; padding: 10px 12px; border-bottom: 1px solid #cbd5e1; font-weight: 600; font-size: 12px; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; text-align: right; width: 140px;">Monthly Average</th>
 									<th style="background: #f1f5f9; padding: 10px 12px; border-bottom: 1px solid #cbd5e1; font-weight: 600; font-size: 12px; color: #475569; text-transform: uppercase; letter-spacing: 0.5px; text-align: right; width: 140px;">Yearly Average</th>
@@ -8395,7 +8399,10 @@ class DrishtiDashboard {
 							</thead>
 							<tbody id="pl-bs-summary-body">${skeletonRows}</tbody>
 						</table>
-						<div style="font-size: 14px; font-weight: 700; color: #0d1b2a; margin: 6px 0 8px; font-family: 'Inter', sans-serif;">Profit and Loss Report</div>
+						<div style="font-size: 14px; font-weight: 700; color: #0d1b2a; margin: 6px 0 8px; font-family: 'Inter', sans-serif; display: flex; align-items: center; gap: 8px;">
+							<span id="pl-loading-donut" class="pl-donut-loading" style="display:none;" aria-label="Loading"></span>
+							<span>Profit and Loss Report</span>
+						</div>
 						<table class="mis-hover-table" style="width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; background: #fff; font-family: 'Inter', sans-serif;">
 							<thead>
 								<tr>
@@ -8414,6 +8421,24 @@ class DrishtiDashboard {
 						st.id = "mis-hover-style";
 						st.textContent = ".mis-hover-table tbody tr { cursor: pointer; } .mis-hover-table tbody tr:hover td { background-color: #e6f4f1 !important; } .mis-hover-table tbody tr.pl-sch-row:hover td, .mis-hover-table tbody tr.bs-sch-row:hover td { background-color: #d5ebe8 !important; } .yeald-col { display: none; } .pl-show-yeald .yeald-col { display: table-cell; }";
 						document.head.appendChild(st);
+					}
+					if (!document.getElementById("pl-donut-style")) {
+						const donutStyle = document.createElement("style");
+						donutStyle.id = "pl-donut-style";
+						donutStyle.textContent = `
+							.pl-donut-loading {
+								display: inline-block;
+								width: 16px;
+								height: 16px;
+								border: 2px solid #cbd5e1;
+								border-top-color: #417d81;
+								border-right-color: #417d81;
+								border-radius: 50%;
+								animation: pl-donut-spin .8s linear infinite;
+							}
+							@keyframes pl-donut-spin { to { transform: rotate(360deg); } }
+						`;
+						document.head.appendChild(donutStyle);
 					}
 					const tbody = container.find("#pl-summary-body");
 					const rawPlSearch = function () {
@@ -8440,6 +8465,7 @@ class DrishtiDashboard {
 						});
 					};
 					const fetchData = function () {
+						container.find("#pl-loading-donut, #pl-bs-loading-donut").show();
 						const dateVal = container.find("#pl-date-filter").val() || "";
 						const solVal = rawPlSearch();
 						const zonesVal = JSON.stringify(self.selectedMisZones || []);
@@ -8477,8 +8503,11 @@ class DrishtiDashboard {
 							self.plData = cached.data;
 							self.plTransferInterest = cached.tp;
 							self.plTransferInterestYearly = cached.tpYearly;
+							// Keep matching Balance Sheet data in sync with cached P&L filters.
+							self.plBsData = cached.plBsData || cached.bsData || [];
 							renderRows();
 							applyPlSearchLabel();
+												container.find("#pl-loading-donut, #pl-bs-loading-donut").hide();
 							return;
 						}
 						tbody.html(skeletonRows);
@@ -8522,21 +8551,25 @@ class DrishtiDashboard {
 											data: self.plData,
 											tp: self.plTransferInterest,
 											tpYearly: self.plTransferInterestYearly,
+												plBsData: self.plBsData || [], // matching Balance Sheet data for cacheKey
 											ts: Date.now(),
 										};
 										renderRows();
 										applyPlSearchLabel();
+																							container.find("#pl-loading-donut, #pl-bs-loading-donut").hide();
 									},
 									error: function () {
 										self.plTransferInterest = null;
 										self.plTransferInterestYearly = null;
 										renderRows();
 										applyPlSearchLabel();
+																							container.find("#pl-loading-donut, #pl-bs-loading-donut").hide();
 									},
 								});
 							},
 							error: function () {
 								tbody.html(`<tr><td colspan="5" style="padding: 40px 12px; text-align: center; font-size: 13px; color: #dc2626;">Failed to load data</td></tr>`);
+								container.find("#pl-loading-donut, #pl-bs-loading-donut").hide();
 							},
 						});
 					};
@@ -8549,7 +8582,7 @@ class DrishtiDashboard {
 						if (bsTbody.length) {
 							const bsRows = Array.isArray(self.plBsData) ? self.plBsData : [];
 							if (!bsRows.length) {
-								bsTbody.html('<tr><td colspan="4" style="padding: 20px 12px; text-align: center; font-size: 13px; color: #64748b;">No data</td></tr>');
+								bsTbody.html('<tr><td colspan="5" style="padding: 20px 12px; text-align: center; font-size: 13px; color: #64748b;">No data</td></tr>');
 							} else {
 								self.plBsCollapsed = self.plBsCollapsed || {};
 								let bhtml = "";
@@ -8558,7 +8591,7 @@ class DrishtiDashboard {
 									bhtml += `
 										<tr class="pl-bs-sch-row" data-sch="${sch.schedule_number}" style="cursor: pointer;">
 											<td style="padding: 9px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 700; font-size: 12px; color: #1b263b;"><span class="sch-caret" style="display: inline-block; width: 14px;">${collapsed ? "▸" : "▾"}</span>${sch.schedule || ""}</td>
-											<td style="padding: 9px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 700; font-size: 12px; color: #1b263b; text-align: right;">${fmt(sch.total_balance)}</td>
+											<td style="padding: 9px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 700; font-size: 12px; color: #1b263b; text-align: right;">${sch.collection != null ? fmt(sch.collection) : (sch.total_collection != null ? fmt(sch.total_collection) : "-")}</td><td style="padding: 9px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 700; font-size: 12px; color: #1b263b; text-align: right;">${fmt(sch.total_balance)}</td>
 											<td style="padding: 9px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 700; font-size: 12px; color: #1b263b; text-align: right;">${fmt(sch.avg_balance)}</td>
 											<td style="padding: 9px 12px; background: #f8fafc; border-bottom: 1px solid #e2e8f0; font-weight: 700; font-size: 12px; color: #1b263b; text-align: right;">${fmt(sch.yearly_avg_balance)}</td>
 										</tr>`;
@@ -8566,7 +8599,7 @@ class DrishtiDashboard {
 										bhtml += `
 											<tr class="pl-bs-sub-row" data-sch="${sch.schedule_number}" style="${collapsed ? "display: none; " : ""}">
 												<td style="padding: 7px 12px 7px 28px; border-bottom: 1px solid #f1f5f9; font-size: 12px; color: #334155;">${sub.sub_schedule || "-"}</td>
-												<td style="padding: 7px 12px; border-bottom: 1px solid #f1f5f9; font-size: 12px; color: #334155; text-align: right;">${fmt(sub.total_balance)}</td>
+												<td style="padding: 7px 12px; border-bottom: 1px solid #f1f5f9; font-size: 12px; color: #334155; text-align: right;">${sub.collection != null ? fmt(sub.collection) : (sub.total_collection != null ? fmt(sub.total_collection) : "-")}</td><td style="padding: 7px 12px; border-bottom: 1px solid #f1f5f9; font-size: 12px; color: #334155; text-align: right;">${fmt(sub.total_balance)}</td>
 												<td style="padding: 7px 12px; border-bottom: 1px solid #f1f5f9; font-size: 12px; color: #334155; text-align: right;">${fmt(sub.avg_balance)}</td>
 												<td style="padding: 7px 12px; border-bottom: 1px solid #f1f5f9; font-size: 12px; color: #334155; text-align: right;">${fmt(sub.yearly_avg_balance)}</td>
 											</tr>`;
@@ -8653,13 +8686,17 @@ class DrishtiDashboard {
 								});
 								const plYearlyAmt = (Number(sch.total_balance) || 0) + tpYearly;
 								const plMonthlyAmt = (Number(sch.monthly_balance) || 0) + tpMonthly;
+								const scheduleName = String(sch.schedule || "").trim().toLowerCase();
+								const isIntIncOnLoans = sch.schedule_number === 13 && scheduleName === "int inc on loans";
+								// Exclude Transfer Pricing Interest from yield numerator for Int Inc on Loans only.
+								const plYearlyAmtForYield = isIntIncOnLoans ? (Number(sch.total_balance) || 0) : plYearlyAmt;
+								const plMonthlyAmtForYield = isIntIncOnLoans ? (Number(sch.monthly_balance) || 0) : plMonthlyAmt;
 								if (bsYearlyDenom) {
-									const yearlyYield = plYearlyAmt / bsYearlyDenom;
+									const yearlyYield = plYearlyAmtForYield / bsYearlyDenom;
 									schYealdYearly = yearlyYield * 365 / fyDays * 100;
 								}
 								if (bsMonthlyDenom) {
-									const monthlyYield = (plMonthlyAmt / bsMonthlyDenom) * 12 / fyMonths;
-									schYealdMonthly = monthlyYield * 365 / daysInMonth * 100;
+									schYealdMonthly = (plMonthlyAmtForYield / bsMonthlyDenom) * 365 / daysInMonth * 100;
 								}
 								schTotal = plYearlyAmt;
 								schMonthly = plMonthlyAmt;
@@ -8684,7 +8721,7 @@ const collapsed = !self.plCollapsed || self.plCollapsed[sch.schedule_number] !==
 							if (showTp && sch.schedule_number === 13) {
 								let tpYealdMonthly = null;
 								if (bsMonthlyDenom) {
-									tpYealdMonthly = ((Number(self.plTransferInterest) / bsMonthlyDenom) * 12 / fyMonths) * 365 / daysInMonth * 100;
+									tpYealdMonthly = (Number(self.plTransferInterest) / bsMonthlyDenom) * 365 / daysInMonth * 100;
 								}
 								html += `
 									<tr class="pl-sub-row" data-sch="${sch.schedule_number}" style="${collapsed ? "display: none; " : ""}">
@@ -8698,7 +8735,7 @@ const collapsed = !self.plCollapsed || self.plCollapsed[sch.schedule_number] !==
 							if (showTp && sch.schedule_number !== 13) {
 								let tpYealdMonthly = null;
 								if (bsMonthlyDenom) {
-									tpYealdMonthly = ((Number(self.plTransferInterest) / bsMonthlyDenom) * 12 / fyMonths) * 365 / daysInMonth * 100;
+									tpYealdMonthly = (Number(self.plTransferInterest) / bsMonthlyDenom) * 365 / daysInMonth * 100;
 								}
 								html += `
 									<tr class="pl-sub-row" data-sch="${sch.schedule_number}" style="${collapsed ? "display: none; " : ""}">
@@ -8722,8 +8759,7 @@ const collapsed = !self.plCollapsed || self.plCollapsed[sch.schedule_number] !==
 								const subYealdYearly = (sch.schedule_number === 13 || sch.schedule_number === 15) && subBsYearlyDenom ? (subTotal / subBsYearlyDenom) * 365 / fyDays * 100 : null;
 								let subYealdMonthly = null;
 								if ((sch.schedule_number === 13 || sch.schedule_number === 15) && subBsMonthlyDenom) {
-									const monthlyYield = (Number(subMonthly) / subBsMonthlyDenom) * 12 / fyMonths;
-									subYealdMonthly = monthlyYield * 365 / daysInMonth * 100;
+									subYealdMonthly = (Number(subMonthly) / subBsMonthlyDenom) * 365 / daysInMonth * 100;
 								}
 								html += `
 									<tr class="pl-sub-row" data-sch="${sch.schedule_number}" style="${collapsed ? "display: none; " : ""}">
