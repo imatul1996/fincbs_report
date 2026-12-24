@@ -1591,7 +1591,7 @@
 						</div>
 
 						<!-- Attrition Rate Section -->
-						<div class="attrition-card-wrapper" style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed #cbd5e1;">
+						<div id="manpower-attrition-section" class="attrition-card-wrapper" style="margin-top: 18px; padding-top: 14px; border-top: 1px dashed #cbd5e1; display: none;">
 							<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
 								<div style="font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.5px;">Attrition Rate</div>
 								<div class="category-tabs" id="attrition-period-tabs" style="margin: 0; padding: 2px;">
@@ -5775,6 +5775,19 @@
 			};
 			document.addEventListener("DOMContentLoaded", () => BranchDashboard.init());
 		</script>
+<script>
+(function () {
+	const el = document.getElementById("manpower-attrition-section");
+	if (!el) return;
+	fetch("/api/method/frappe.auth.get_logged_user", { credentials: "same-origin", cache: "no-store" })
+		.then(function (r) { return r.json(); })
+		.then(function (j) {
+			const user = (j && j.message) || "";
+			el.style.display = (user === "Administrator") ? "" : "none";
+		})
+		.catch(function () { el.style.display = "none"; });
+})();
+</script>
 </body>
 
 </html>
