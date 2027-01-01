@@ -3029,9 +3029,9 @@ def execute_product_wise_bulk_insert(records: list, chunk_size: int = 10000) -> 
 
     def _exec(sql: str, params=None) -> None:
         if cursor is not None:
-            cursor.execute(sql, params)
+            cursor.execute(sql) if params is None else cursor.execute(sql, params)
         else:
-            frappe.db.sql(sql, params)
+            frappe.db.sql(sql) if params is None else frappe.db.sql(sql, params)
 
     full_sql = _build_sql(chunk_size) if len(records) >= chunk_size else None
 
