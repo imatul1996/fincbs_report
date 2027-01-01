@@ -175,14 +175,24 @@ def _stream_and_load_rd_smbg(query: str, ref_date_str: str, batch_size: int = 50
 	Deletes existing rows for ref_date_str only after the first batch is fetched successfully.
 	"""
 	db_type = getattr(frappe.db, "db_type", "mariadb")
-	cursor = getattr(frappe.db, "_cursor", None)
 	now_str = now()
 	user = frappe.session.user if getattr(frappe.session, "user", None) else "Administrator"
 	full_sql = _build_insert_sql(batch_size, db_type)
 
+	def _ensure_db() -> None:
+		try:
+			frappe.db.sql("SELECT 1")
+		except Exception:
+			try:
+				frappe.db.close()
+			except Exception:
+				pass
+			frappe.db.connect()
+
 	def _exec(sql: str, params=None) -> None:
-		if cursor is not None:
-			cursor.execute(sql) if params is None else cursor.execute(sql, params)
+		cur = getattr(frappe.db, "_cursor", None)
+		if cur is not None:
+			cur.execute(sql) if params is None else cur.execute(sql, params)
 		else:
 			frappe.db.sql(sql) if params is None else frappe.db.sql(sql, params)
 
@@ -199,6 +209,7 @@ def _stream_and_load_rd_smbg(query: str, ref_date_str: str, batch_size: int = 50
 					except Exception:
 						pass
 				dr_cur.execute(query)
+				_ensure_db()
 
 				if db_type == "mariadb":
 					_exec("SET unique_checks = 0, foreign_key_checks = 0")
@@ -228,7 +239,11 @@ def _stream_and_load_rd_smbg(query: str, ref_date_str: str, batch_size: int = 50
 						except Exception:
 							pass
 		except Exception as e:
-			frappe.db.rollback()
+			try:
+				frappe.db.rollback()
+			except Exception:
+				pass
+			_ensure_db()
 			err_str = str(e).lower()
 			is_retryable = any(term in err_str for term in _RETRYABLE_TERMS)
 			if is_retryable and attempt < max_retries - 1:
