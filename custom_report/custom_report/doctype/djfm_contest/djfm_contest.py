@@ -2,10 +2,16 @@
 # For license information, please see license.txt
 
 import os
+import re
 
 import frappe
 from frappe.model.document import Document
 from frappe.utils import nowdate
+
+from custom_report.custom_report.page.sahayog_dashboard.sahayog_dashboard import (
+	get_sahayog_branches_cached,
+	get_user_report_permissions,
+)
 
 
 class DJFMContest(Document):
@@ -15,17 +21,128 @@ class DJFMContest(Document):
 		self.name = f"{date} - {file_name}"
 
 
-@frappe.whitelist(allow_guest=True)
+def _norm_loc(val):
+	return re.sub(r"[\s\-]+", "", str(val or "")).upper()
+
+
+def _norm_sol(val):
+	s = str(val or "").strip()
+	if re.fullmatch(r"\d+\.0+", s):
+		s = s.split(".", 1)[0]
+	return s.lstrip("0") or s
+
+
+def _filter_sheet_rows_by_permissions(headers, rows, perms):
+	"""Filter spreadsheet rows according to Report Preference permissions."""
+	if not perms or not perms.get("is_restricted"):
+		return rows
+
+	allowed_zones = perms.get("zones", [])
+	allowed_regions = perms.get("regions", [])
+	allowed_districts = perms.get("districts", [])
+	allowed_sols = perms.get("sol_ids", [])
+	all_regions = bool(perms.get("all_regions", False))
+
+	has_zones = bool(allowed_zones)
+	has_regions = bool(allowed_regions) and not all_regions
+	has_districts = bool(allowed_districts)
+	has_sols = bool(allowed_sols)
+
+	if not has_zones and not has_regions and not has_districts and not has_sols:
+		return rows if all_regions else []
+
+	zn = {_norm_loc(z) for z in allowed_zones if z} if has_zones else set()
+	rn = {_norm_loc(r) for r in allowed_regions if r} if has_regions else set()
+	dn = {_norm_loc(d) for d in allowed_districts if d} if has_districts else set()
+	sn = {_norm_sol(s) for s in allowed_sols if s} if has_sols else set()
+
+	header_map = {str(h or "").strip().lower(): i for i, h in enumerate(headers)}
+	zone_idx = header_map.get("zone")
+	region_idx = header_map.get("region")
+	district_idx = header_map.get("district")
+	sol_idx = header_map.get("branch code")
+	if sol_idx is None:
+		sol_idx = header_map.get("sol id")
+	if sol_idx is None:
+		sol_idx = header_map.get("sol_id")
+
+	# Build normalized branch lookup only if a required location column is missing from this sheet
+	need_branch_lookup = sol_idx is not None and (
+		(has_zones and zone_idx is None)
+		or (has_regions and region_idx is None)
+		or (has_districts and district_idx is None)
+	)
+	branches_by_sol = {}
+	if need_branch_lookup:
+		for sid, info in (get_sahayog_branches_cached() or {}).items():
+			branches_by_sol[_norm_sol(sid)] = info
+
+	use_zone_district_or = has_zones and has_districts and not has_regions and not has_sols
+
+	filtered = []
+	for r in rows:
+		def _get_loc(idx, field_key):
+			if idx is not None and idx < len(r):
+				return _norm_loc(r[idx])
+			if need_branch_lookup and sol_idx < len(r):
+				return _norm_loc(branches_by_sol.get(_norm_sol(r[sol_idx]), {}).get(field_key))
+			return ""
+
+		if use_zone_district_or:
+			if _get_loc(zone_idx, "zone") not in zn and _get_loc(district_idx, "district") not in dn:
+				continue
+		else:
+			if has_zones and _get_loc(zone_idx, "zone") not in zn:
+				continue
+			if has_regions and _get_loc(region_idx, "region") not in rn:
+				continue
+			if has_districts and _get_loc(district_idx, "district") not in dn:
+				continue
+			if has_sols:
+				sol_val = _norm_sol(r[sol_idx]) if (sol_idx is not None and sol_idx < len(r)) else ""
+				if sol_val not in sn:
+					continue
+		filtered.append(r)
+
+	return filtered
+
+
+@frappe.whitelist()
 def get_latest_djfm_contest_data():
-	"""Return latest DJFM Contest file data as {sheet_name: {headers, rows}}."""
+	"""Return latest DJFM Contest file data as {sheet_name: {headers, rows}}, filtered by Report Preference."""
+	user = frappe.session.user
+	if user == "Guest":
+		frappe.throw("Not permitted to view DJFM Contest data", frappe.PermissionError)
+
+	has_doc_read = bool(frappe.has_permission("DJFM Contest", "read"))
+	perms = get_user_report_permissions(user) or {}
+	has_report_access = bool(perms.get("has_access"))
+
+	if not has_doc_read and not has_report_access:
+		frappe.throw("Not permitted to view DJFM Contest data", frappe.PermissionError)
+
+	perms_summary = {
+		"is_restricted": bool(perms.get("is_restricted")),
+		"zones": perms.get("zones", []),
+		"regions": perms.get("regions", []),
+		"districts": perms.get("districts", []),
+		"sol_ids": perms.get("sol_ids", []),
+		"all_regions": bool(perms.get("all_regions", False)),
+		"allow_download_report": bool(
+			user == "Administrator"
+			or perms.get("allow_download_report")
+			or frappe.has_permission("DJFM Contest", "export")
+		),
+	}
+
 	name = frappe.db.get_value("DJFM Contest", {}, "name", order_by="date desc, creation desc")
 	if not name:
-		return {"name": None, "date": None, "file_url": None, "sheets": {}}
+		return {"name": None, "date": None, "file_url": None, "sheets": {}, "permissions": perms_summary}
 
 	doc = frappe.get_doc("DJFM Contest", name)
 	file_url = doc.contest_file
 	if not file_url:
-		return {"name": doc.name, "date": doc.date, "file_url": None, "sheets": {}}
+		return {"name": doc.name, "date": doc.date, "file_url": None, "sheets": {}, "permissions": perms_summary}
 
 	file_doc = frappe.get_all(
 		"File",
@@ -36,7 +153,7 @@ def get_latest_djfm_contest_data():
 	if not file_doc:
 		file_doc = frappe.get_all("File", filters={"file_url": file_url}, fields=["name", "file_url", "is_private"], limit=1)
 	if not file_doc:
-		return {"name": doc.name, "date": doc.date, "file_url": file_url, "sheets": {}}
+		return {"name": doc.name, "date": doc.date, "file_url": file_url, "sheets": {}, "permissions": perms_summary}
 
 	f = frappe.get_doc("File", file_doc[0].name)
 	file_path = f.get_full_path()
@@ -183,13 +300,23 @@ def get_latest_djfm_contest_data():
 			if all(v is None or str(v).strip() == "" for v in vals):
 				continue
 			rows.append([_normalize_cell(v) for v in vals])
+		if perms.get("is_restricted"):
+			rows = _filter_sheet_rows_by_permissions(header, rows, perms)
 		sheets[sheet_name] = {"headers": header, "rows": rows}
 
-	return {"name": doc.name, "date": str(doc.date) if doc.date else None, "file_url": file_url, "sheets": sheets}
+	return {
+		"name": doc.name,
+		"date": str(doc.date) if doc.date else None,
+		"file_url": file_url,
+		"sheets": sheets,
+		"permissions": perms_summary,
+	}
 
 @frappe.whitelist()
 def save_djfm_contest_record(contest_file, date=None):
 	"""Create a DJFM Contest record for an uploaded file."""
+	if not frappe.has_permission("DJFM Contest", "create"):
+		frappe.throw("Not permitted to create DJFM Contest record", frappe.PermissionError)
 	if not contest_file:
 		frappe.throw("Contest file is required")
 	doc = frappe.get_doc({
@@ -197,13 +324,15 @@ def save_djfm_contest_record(contest_file, date=None):
 		"date": date or nowdate(),
 		"contest_file": contest_file,
 	})
-	doc.insert(ignore_permissions=True)
+	doc.insert()
 	return {"name": doc.name, "date": str(doc.date) if doc.date else None, "contest_file": doc.contest_file}
 
 
 @frappe.whitelist()
 def upload_and_save_djfm_contest(date=None):
 	"""Upload contest file (multipart) and create DJFM Contest record."""
+	if not frappe.has_permission("DJFM Contest", "create"):
+		frappe.throw("Not permitted to create DJFM Contest record", frappe.PermissionError)
 	from frappe.utils.file_manager import save_file
 
 	uploaded = frappe.request.files.get("file")
@@ -220,7 +349,7 @@ def upload_and_save_djfm_contest(date=None):
 		"date": date or nowdate(),
 		"contest_file": file_doc.file_url,
 	})
-	doc.insert(ignore_permissions=True)
+	doc.insert()
 
 	# attach file to the created record
 	file_doc.db_set("attached_to_doctype", "DJFM Contest", update_modified=False)
