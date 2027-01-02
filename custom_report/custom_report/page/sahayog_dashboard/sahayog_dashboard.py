@@ -2602,9 +2602,8 @@ def get_book_position_only_data(selected_date=None):
     """
     Book Position Only report data: one row per branch (SOL) with the
     Deposit & Book Position breakdown (total + account types).
+    Optimized: single bulk query for the selected date (no per-branch N+1 calls).
     """
-    from custom_report.branch_v1 import get_book_position_details
-
     # Use a single date (the latest available) when none is selected,
     # so the report shows data for that one date only.
     if not selected_date:
@@ -2613,25 +2612,54 @@ def get_book_position_only_data(selected_date=None):
         )
 
     branches_map = get_sahayog_branches_cached() or {}
+
+    # Bulk fetch all rows for the date once and aggregate by sol_id
+    by_sol = {}
+    if selected_date:
+        data_rows = frappe.db.get_all(
+            "Book Position and Account Details",
+            filters={"date": selected_date},
+            fields=["sol_id", "group_name", "group_subname", "closing_balance"],
+            ignore_permissions=True,
+        )
+        for row in data_rows:
+            sol = str(row.get("sol_id") or "").strip()
+            if not sol:
+                continue
+            agg = by_sol.setdefault(sol, {
+                "sa_book": 0.0, "ca_book": 0.0, "tasc_book": 0.0, "fd_book": 0.0,
+                "rd_book": 0.0, "dds_book": 0.0, "smbg_book": 0.0, "dam_book": 0.0, "share_book": 0.0,
+            })
+            balance = float(row.get("closing_balance") or 0)
+            g_name = (row.get("group_name") or "").upper().strip()
+            g_subname = (row.get("group_subname") or "").upper().strip()
+            if g_name == "CASA" and g_subname == "SA":
+                agg["sa_book"] += balance
+            elif g_name == "CASA" and g_subname == "CA":
+                agg["ca_book"] += balance
+            elif g_subname == "TASC" or (g_name == "CASA" and g_subname == "TASC"):
+                agg["tasc_book"] += balance
+            elif g_name == "FD":
+                agg["fd_book"] += balance
+            elif g_name == "RD":
+                agg["rd_book"] += balance
+            elif g_name == "DD":
+                agg["dds_book"] += balance
+            elif g_name == "SMBG":
+                agg["smbg_book"] += balance
+            elif g_name == "DAM":
+                agg["dam_book"] += balance
+            elif g_name == "SHARE":
+                agg["share_book"] += balance
+
     rows = []
     for sol_id, b in branches_map.items():
-        try:
-            data = None
-            if selected_date:
-                has_rows = frappe.db.get_list(
-                    "Book Position and Account Details",
-                    filters={"sol_id": sol_id, "date": selected_date},
-                    fields=["name"],
-                    ignore_permissions=True,
-                )
-                if has_rows:
-                    data = get_book_position_details(sol_id, selected_date)
-            else:
-                data = get_book_position_details(sol_id)
-        except Exception:
+        sol_id_str = str(sol_id).strip()
+        if not sol_id_str.isdigit():
             continue
-        if not data:
-            # No data for this branch on the selected date: the table shows "-" (null) for its columns.
+        agg = by_sol.get(sol_id_str)
+        if not agg:
+            # No data for this branch on the selected date: show "-" (null)
             rows.append({
                 "sol_id": sol_id,
                 "branch": b.get("branch_name") or sol_id,
@@ -2650,26 +2678,27 @@ def get_book_position_only_data(selected_date=None):
                 "share_book": None,
             })
             continue
+        total_book = (agg["sa_book"] + agg["ca_book"] + agg["tasc_book"] + agg["fd_book"] +
+            agg["rd_book"] + agg["dds_book"] + agg["smbg_book"] + agg["dam_book"] + agg["share_book"])
         rows.append({
             "sol_id": sol_id,
             "branch": b.get("branch_name") or sol_id,
             "zone": b.get("zone") or "",
             "region": b.get("region") or "",
             "district": b.get("district") or "",
-            "total_book": data.get("total_book") or 0,
-            "sa_book": data.get("sa_book") or 0,
-            "ca_book": data.get("ca_book") or 0,
-            "tasc_book": data.get("tasc_book") or 0,
-            "fd_book": data.get("fd_book") or 0,
-            "rd_book": data.get("rd_book") or 0,
-            "dds_book": data.get("dds_book") or 0,
-            "smbg_book": data.get("smbg_book") or 0,
-            "dam_book": data.get("dam_book") or 0,
-            "share_book": data.get("share_book") or 0,
+            "total_book": total_book,
+            "sa_book": agg["sa_book"],
+            "ca_book": agg["ca_book"],
+            "tasc_book": agg["tasc_book"],
+            "fd_book": agg["fd_book"],
+            "rd_book": agg["rd_book"],
+            "dds_book": agg["dds_book"],
+            "smbg_book": agg["smbg_book"],
+            "dam_book": agg["dam_book"],
+            "share_book": agg["share_book"],
         })
-    rows.sort(key=lambda x: (x["zone"], x["region"], x["district"], x["sol_id"]))
-    return rows
 
+    return rows
 
 @frappe.whitelist()
 def get_cust_wise_avg_balance(selected_date=None, limit=500, offset=0, selected_zones=None, search=None):

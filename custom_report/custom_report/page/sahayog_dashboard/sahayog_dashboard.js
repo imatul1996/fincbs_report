@@ -10968,7 +10968,7 @@ const collapsed = !self.plCollapsed || self.plCollapsed[sch.schedule_number] !==
 				allExpanded: false,
 				render: function (container, dashboardInstance, seq) {
 					const self = this;
-					const bpSkeletonCols = ["Branch / SOL", "Zone", "Region", "SA", "CA", "FD", "RD", "DDS", "SMBG", "DAM", "Share", "TASC", "Total Book"];
+					const bpSkeletonCols = ["", "Branch", "SOL", "Zone", "Region", "SA", "CA", "FD", "RD", "DDS", "SMBG", "DAM", "Share", "TASC", "Total Book"];
 					const bpSkeletonRows = [1, 2, 3].map(function (i) {
 						let cells = "";
 						for (let c = 0; c < bpSkeletonCols.length; c++) {
@@ -11011,7 +11011,9 @@ const collapsed = !self.plCollapsed || self.plCollapsed[sch.schedule_number] !==
 							data = data.filter(r => (r.branch || "").toLowerCase().includes(term) || (r.sol_id || "").toLowerCase().includes(term));
 						}
 						const cols = [
-							{ key: "branch", label: "Branch / SOL" },
+							{ key: "__select__", label: "<input type=\"checkbox\" id=\"bp-select-all\" />" },
+							{ key: "branch", label: "Branch" },
+							{ key: "sol_id", label: "SOL" },
 							{ key: "zone", label: "Zone" },
 							{ key: "region", label: "Region" },
 							{ key: "sa_book", label: "SA" },
@@ -11035,10 +11037,30 @@ const collapsed = !self.plCollapsed || self.plCollapsed[sch.schedule_number] !==
 								? Number(n).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 								: DRISHTI_EN_IN_FMT_2DP.format(n);
 						};
+						const cellVal = (r, c) => {
+							const v = r[c.key];
+							if (c.key === "__select__") {
+								const sol = (r.sol_id == null || r.sol_id === "") ? "" : String(parseInt(Number(r.sol_id), 10));
+								return '<input type="checkbox" class="bp-row-select" data-sol="' + frappe.utils.escape_html(sol) + '" />';
+							}
+							if (c.key === "branch") return (v == null || v === "") ? "-" : frappe.utils.escape_html(String(v));
+							if (c.key === "sol_id") {
+								if (v == null || v === "") return "-";
+								const n = Number(v);
+								return isNaN(n) ? frappe.utils.escape_html(String(v)) : String(parseInt(n, 10));
+							}
+							return fmtVal(v);
+						};
+						const thStyle = (c) => 'text-align:left; padding:8px; border:1px solid #e2e8f0; background:#f8fafc;' + (c.key === '__select__' ? ' width:36px; text-align:center;' : '');
+						const tdStyle = (c) => 'padding:8px; border:1px solid #e2e8f0;' + (c.key === '__select__' ? ' width:36px; text-align:center;' : '');
 						let html = '<table style="width: 100%; border-collapse: collapse; font-family: \'Inter\', sans-serif; font-size: 13px;">' +
-							'<thead><tr>' + cols.map(c => '<th style="text-align: left; padding: 8px; border: 1px solid #e2e8f0; background: #f8fafc;">' + c.label + '</th>').join('') + '</tr></thead>' +
-							'<tbody>' + data.map(r => '<tr>' + cols.map(c => '<td style="padding: 8px; border: 1px solid #e2e8f0;">' + fmtVal(r[c.key]) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+							'<thead><tr>' + cols.map(c => '<th style="' + thStyle(c) + '">' + c.label + '</th>').join('') + '</tr></thead>' +
+							'<tbody>' + data.map(r => '<tr onmouseenter="this.style.background=\'#f1f5f9\'" onmouseleave="this.style.background=\'\'">' + cols.map(c => '<td style="' + tdStyle(c) + '">' + cellVal(r, c) + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
 						container.find("#bp-only-table-container").html(html);
+						container.find("#bp-select-all").off("change").on("change", function () {
+							const checked = $(this).is(":checked");
+							container.find(".bp-row-select").prop("checked", checked);
+						});
 					};
 
 					const loadData = function () {

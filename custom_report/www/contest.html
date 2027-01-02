@@ -1105,11 +1105,41 @@
                 <p class="page-subtitle" id="pageSubtitle">Business performance monitoring portal across all DJFM contest categories.</p>
               </div>
             </div>
-            <button class="btn btn-primary" type="button" id="exportBtn">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-              Export CSV
-            </button>
+            <div style="display:flex; align-items:center; gap:8px;">
+              <input type="file" id="importFileInput" accept=".csv,.xlsx,.xls" hidden />
+              <button class="btn btn-primary" type="button" id="exportBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                Export CSV
+              </button>
+            </div>
           </div>
+
+          <section class="card" id="importSection" style="margin-bottom:18px;">
+            <div style="padding:18px 20px;">
+              <div style="font-size:14px; font-weight:700; color:var(--ink-gray-9); margin-bottom:14px;">Import DJFM Contest Data</div>
+              <div style="display:flex; flex-wrap:wrap; gap:14px 16px; align-items:flex-end;">
+                <div style="flex:1 1 180px; min-width:0;">
+                  <div style="font-size:12px; font-weight:600; color:var(--ink-gray-6); margin-bottom:6px;">Last Data Available Date</div>
+                  <div id="lastDataDate" style="padding:9px 12px; border:1px solid var(--outline-gray-2); border-radius:8px; background:var(--surface-gray-1); color:var(--ink-gray-8); font-size:13px; min-height:38px; display:flex; align-items:center;">—</div>
+                </div>
+                <div style="flex:2 1 260px; min-width:0;">
+                  <div style="font-size:12px; font-weight:600; color:var(--ink-gray-6); margin-bottom:6px;">Last File Name</div>
+                  <div id="lastDataFile" style="padding:9px 12px; border:1px solid var(--outline-gray-2); border-radius:8px; background:var(--surface-gray-1); color:var(--ink-gray-8); font-size:13px; min-height:38px; display:flex; align-items:center; word-break:break-word;">—</div>
+                </div>
+                <div style="flex:1 1 220px; min-width:0;">
+                  <div style="font-size:12px; font-weight:600; color:var(--ink-gray-6); margin-bottom:6px;">Select File</div>
+                  <button type="button" id="importSelectBtn" class="btn" style="width:100%; justify-content:flex-start; min-height:38px; padding:9px 12px;">
+                    <span id="importSelectedFileName" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">No file selected</span>
+                  </button>
+                </div>
+                <div style="flex:0 0 auto; min-width:140px;">
+                  <div style="font-size:12px; font-weight:600; color:transparent; margin-bottom:6px;">Action</div>
+                  <button type="button" class="btn btn-primary" id="importSaveBtn" disabled style="width:100%; min-height:38px; display:none;">Save Record</button>
+                </div>
+              </div>
+              <div id="importSaveStatus" style="display:none; margin-top:12px; font-size:12px; color:var(--ink-gray-6);"></div>
+            </div>
+          </section>
 
           <!-- Filter Bar (No Zone / Region as requested) -->
           <section class="card filters" id="filtersBar" aria-label="Filters">
@@ -1202,22 +1232,22 @@
   <script>
     (function () {
       const SCHEMAS = [
-        { name: "NEW STAFFS IN EXISTING BRANCH", group: "contests", headers: ["District","Branch Code","Branch Name","Staff ID","BM Name","Club","Original DJFM Target ₹(Fin target)","Approved DJFM Target ₹(Contest target)","DJFM Business Actual ₹","Old collection","Total fd collection","Qualification Status","Remarks"], note: "BM club factors: Chairman 125%, Diamond 110%, Gold 100%, Silver 75%. Approved branch target overrides should be entered where higher target applies." },
-        { name: "NEW BRANCH TARGET", group: "contests", headers: ["District","Branch Code","Branch Name","Staff ID","BM Name","Club","Original DJFM Target ₹(Fin target)","Approved DJFM Target ₹(Contest target)","DJFM Business Actual ₹","Old collection","Total fd collection","Qualification Status","Remarks"], note: "BM club factors: Chairman 125%, Diamond 110%, Gold 100%, Silver 75%. Approved branch target overrides should be entered where higher target applies." },
-        { name: "INS RM AM CONTEST", group: "contests", headers: ["District","Branch Code","Branch Name","Staff ID","BM Name","Club","Insurance Premium ₹","Total Insurance premium","Qualification Status","Remarks"], note: "BM club factors: Chairman 125%, Diamond 110%, Gold 100%, Silver 75%." },
-        { name: "DH,ADH,CM,RM,ARM,SRM CONTEST", group: "contests", headers: ["District","Branch Code","Branch Name","Staff ID","BM Name","Club","Original DJFM Target ₹(Fin target)","Approved DJFM Target ₹(Contest target)","DJFM Business Actual ₹","Achievement %","Insurance Premium ₹(Tgt-2Lakh)","Insurance Policies(Tgt-16 Policies)","Active SS Count (Nov)","Active VS Count (Nov)","New SS Target","New SS Onboarded","New VS Target","New VS Onboarded","DDS Mix >20% as on Nov-26","Nov DDS Base Collection ₹","Till Mar-27 DDS Collection ₹","DDS Growth %","NTB TASC Accounts","BM Qualification Status","Remarks"], note: "BM club factors: Chairman 125%, Diamond 110%, Gold 100%, Silver 75%." },
-        { name: "BCM CONTEST", group: "contests", headers: ["District","Branch Code","Branch Name","Staff ID","BDE Name","Nov-26 Collection ₹","Club","DJFM Target ₹","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount ₹","Old DD Collection Eligible ₹","FD Renewal Eligible ₹","FD Premature Closure Deduction ₹","Total Eligible Business ₹","Sel fd sourcing","Business Ach %","Old DD Demand ₹","Old DD Achievement ₹","Demand Ach Ratio","DJFM New Accts Collection Due ₹ (to Apr)","DJFM New Accts Collection Received ₹","New Accts Collection Ratio","Insurance Premium ₹","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." },
-        { name: "SMBG ASM CONTEST", group: "contests", headers: ["District","Branch Code","Branch Name","Staff ID","BDE Name","Nov-26 Collection ₹","Club","DJFM Target ₹","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount ₹","Old DD Collection Eligible ₹","FD Renewal Eligible ₹","FD Premature Closure Deduction ₹","Total Eligible Business ₹","Business Ach %","Old DD Demand ₹","Old DD Achievement ₹","Demand Ach Ratio","DJFM New Accts Collection Due ₹ (to Apr)","DJFM New Accts Collection Received ₹","New Accts Collection Ratio","Insurance Premium ₹","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." },
-        { name: "DD ASM,CCM CONTEST", group: "contests", headers: ["District","Branch Code","Branch Name","Staff ID","BDE Name","Nov-26 Collection ₹","Club","DJFM Target ₹","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount ₹","Old DD Collection Eligible ₹","FD Renewal Eligible ₹","FD Premature Closure Deduction ₹","Total Eligible Business ₹","Business Ach %","Old DD Demand ₹","Old DD Achievement ₹","Demand Ach Ratio","DJFM New Accts Collection Due ₹ (to Apr)","DJFM New Accts Collection Received ₹","New Accts Collection Ratio","Insurance Premium ₹","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." },
-        { name: "DDSM CONTEST", group: "contests", headers: ["District","Branch Code","Branch Name","Staff ID","BDE Name","Nov-26 Collection ₹","Club","DJFM Target ₹","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount ₹","Old DD Collection Eligible ₹","FD Renewal Eligible ₹","FD Premature Closure Deduction ₹","Total Eligible Business ₹","Business Ach %","Old DD Demand ₹","Old DD Achievement ₹","Demand Ach Ratio","DJFM New Accts Collection Due ₹ (to Apr)","DJFM New Accts Collection Received ₹","New Accts Collection Ratio","Insurance Premium ₹","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." },
-        { name: "DDTL CONTEST", group: "contests", headers: ["District","Branch Code","Branch Name","Staff ID","BDE Name","Nov-26 Collection ₹","Club","DJFM Target ₹","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount ₹","Old DD Collection Eligible ₹","FD Renewal Eligible ₹","FD Premature Closure Deduction ₹","Total Eligible Business ₹","Business Ach %","Old DD Demand ₹","Old DD Achievement ₹","Demand Ach Ratio","DJFM New Accts Collection Due ₹ (to Apr)","DJFM New Accts Collection Received ₹","New Accts Collection Ratio","Insurance Premium ₹","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." },
-        { name: "SMBG SM CONTEST", group: "contests", headers: ["District","Branch Code","Branch Name","Staff ID","BDO Name","Nov-26 Collection ₹","Club","DJFM Target ₹","Nov-26 Active SS Count","SS Target (DJFM)","New SS Onboarded","New RD+SMBG Accounts","Old RD+SMBG Collection Eligible ₹","FD Renewal Eligible ₹","FD Premature Closure Deduction ₹","Total Eligible Business ₹","Business Ach %","Old RD/SMBG Demand ₹","Old RD/SMBG Achievement ₹","Demand Ach Ratio","DJFM New Accts Collection Due ₹ (to Apr)","DJFM New Accts Collection Received ₹","New Accts Collection Ratio","Insurance Premium ₹","Active SS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹5L; Gold ₹5L to <₹10L; Diamond >₹10L. Targets: ₹50L / ₹60L / ₹1.20Cr. Active SS threshold: 40." },
-        { name: "RDTL CONTEST", group: "contests", headers: ["District","Branch Code","Branch Name","Staff ID","BDO Name","Nov-26 Collection ₹","Club","DJFM Target ₹","Nov-26 Active SS Count","SS Target (DJFM)","New SS Onboarded","New RD+SMBG Accounts","Old RD+SMBG Collection Eligible ₹","FD Renewal Eligible ₹","FD Premature Closure Deduction ₹","Total Eligible Business ₹","Business Ach %","Old RD/SMBG Demand ₹","Old RD/SMBG Achievement ₹","Demand Ach Ratio","DJFM New Accts Collection Due ₹ (to Apr)","DJFM New Accts Collection Received ₹","New Accts Collection Ratio","Insurance Premium ₹","Active SS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹5L; Gold ₹5L to <₹10L; Diamond >₹10L. Targets: ₹50L / ₹60L / ₹1.20Cr. Active SS threshold: 40." },
-        { name: "BO BOM & ABM CONTEST", group: "contests", headers: ["Branch Code","Branch Name","Staff ID","Staff Name","Role","Contest Target ₹","Business Actual Eligible ₹","Business Ach %","FD Premature Closure Deduction ₹","FD Renewal Eligible ₹","Insurance+Life Total ₹","Qualification Status","Remarks"], note: "For CASA RO, TASC RO, Wild Card, BO, BOM, ABM and BCM. Enter approved target and role-specific actuals." },
-        { name: "WILD CARD", group: "contests", headers: ["Branch Code","Branch Name","Staff ID","Staff Name","Role","Contest Target ₹","Business Actual Eligible ₹","Business Ach %","FD Premature Closure Deduction ₹","FD Renewal Eligible ₹","Qualification Status","Remarks"], note: "For Wild Card entries. Enter approved target and role-specific actuals." },
-        { name: "BMMIS", group: "mis", headers: ["District","Branch Code","Branch Name","Staff ID","BM Name","Club","Original DJFM Target ₹(Fin target)","Approved DJFM Target ₹(Contest target)","DJFM Business Actual ₹","Achievement %","Insurance Premium ₹(Tgt-2Lakh)","Insurance Policies(Tgt-16 Policies)","Active SS Count (Nov)","Active VS Count (Nov)","New SS Target","New SS Onboarded","New VS Target","New VS Onboarded","DDS Mix >20% as on Nov-26","Nov DDS Base Collection ₹","Till Mar-27 DDS Collection ₹","DDS Growth %","NTB TASC Accounts","BM Qualification Status","Remarks"], note: "BM club factors: Chairman 125%, Diamond 110%, Gold 100%, Silver 75%." },
-        { name: "BDO_MIS", group: "mis", headers: ["District","Branch Code","Branch Name","Staff ID","BDO Name","Nov-26 Collection ₹","Club","DJFM Target ₹","Nov-26 Active SS Count","SS Target (DJFM)","New SS Onboarded","New RD+SMBG Accounts","Old RD+SMBG Collection Eligible ₹","FD Renewal Eligible ₹","FD Premature Closure Deduction ₹","Total Eligible Business ₹","Business Ach %","Old RD/SMBG Demand ₹","Old RD/SMBG Achievement ₹","Demand Ach Ratio","DJFM New Accts Collection Due ₹ (to Apr)","DJFM New Accts Collection Received ₹","New Accts Collection Ratio","Insurance Premium ₹","Active SS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹5L; Gold ₹5L to <₹10L; Diamond >₹10L. Active SS threshold: 40." },
-        { name: "BDE_MIS", group: "mis", headers: ["District","Branch Code","Branch Name","Staff ID","BDE Name","Nov-26 Collection ₹","Club","DJFM Target ₹","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount ₹","Old DD Collection Eligible ₹","FD Renewal Eligible ₹","FD Premature Closure Deduction ₹","Total Eligible Business ₹","Business Ach %","Old DD Demand ₹","Old DD Achievement ₹","Demand Ach Ratio","DJFM New Accts Collection Due ₹ (to Apr)","DJFM New Accts Collection Received ₹","New Accts Collection Ratio","Insurance Premium ₹","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." }
+        { name: "NEW STAFFS IN EXISTING BRANCH", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","Name","Club","Original DJFM Target \u20b9(Fin target)","Approved DJFM Target \u20b9(Contest target)","DJFM Business Actual \u20b9","Old collection","Total fd collection","Qualification Status","Remarks"], note: "BM club factors: Chairman 125%, Diamond 110%, Gold 100%, Silver 75%. Approved branch target overrides should be entered where higher target applies." },
+        { name: "NEW BRANCH TARGET", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","BM Name","Club","Original DJFM Target \u20b9(Fin target)","Approved DJFM Target \u20b9(Contest target)","DJFM Business Actual \u20b9","Old collection","Total fd collection","Qualification Status","Remarks"], note: "BM club factors: Chairman 125%, Diamond 110%, Gold 100%, Silver 75%. Approved branch target overrides should be entered where higher target applies." },
+        { name: "INS RM AM CONTEST", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","BM Name","Club","Insurance Premium \u20b9","Total Insurance premium","Qualification Status","Remarks"], note: "BM club factors: Chairman 125%, Diamond 110%, Gold 100%, Silver 75%." },
+        { name: "DH,ADH,CM,RM,ARM,SRM CONTEST", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","Name","Club","Original DJFM Target \u20b9(Fin target)","Approved DJFM Target \u20b9(Contest target)","DJFM Business Actual \u20b9","Achievement %","Insurance Premium \u20b9(Tgt-2Lakh)","Insurance Policies(Tgt-16 Policies)","Active SS Count (Nov)","Active VS Count (Nov)","New SS Target","New SS Onboarded","New VS Target","New VS Onboarded","DDS Mix >20% as on Nov-26","Nov DDS Base Collection \u20b9","Till Mar-27 DDS Collection \u20b9","DDS Growth %","NTB TASC Accounts","BM Qualification Status","Remarks"], note: "BM club factors: Chairman 125%, Diamond 110%, Gold 100%, Silver 75%." },
+        { name: "BCM CONTEST", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","BCM Name","Nov-26 Collection \u20b9","Club","DJFM Target \u20b9","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount \u20b9","Old DD Collection Eligible \u20b9","FD Renewal Eligible \u20b9","FD Premature Closure Deduction \u20b9","Total Eligible Business \u20b9","Sel fd sourcing","Business Ach %","Old DD Demand \u20b9","Old DD Achievement \u20b9","Demand Ach Ratio","DJFM New Accts Collection Due \u20b9 (to Apr)","DJFM New Accts Collection Received \u20b9","New Accts Collection Ratio","Insurance Premium \u20b9","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." },
+        { name: "SMBG ASM CONTEST", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","ASM Name","Nov-26 Collection \u20b9","Club","DJFM Target \u20b9","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount \u20b9","Old DD Collection Eligible \u20b9","FD Renewal Eligible \u20b9","FD Premature Closure Deduction \u20b9","Total Eligible Business \u20b9","Business Ach %","Old DD Demand \u20b9","Old DD Achievement \u20b9","Demand Ach Ratio","DJFM New Accts Collection Due \u20b9 (to Apr)","DJFM New Accts Collection Received \u20b9","New Accts Collection Ratio","Insurance Premium \u20b9","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." },
+        { name: "DD ASM,CCM CONTEST", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","ASM Name","Nov-26 Collection \u20b9","Club","DJFM Target \u20b9","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount \u20b9","Old DD Collection Eligible \u20b9","FD Renewal Eligible \u20b9","FD Premature Closure Deduction \u20b9","Total Eligible Business \u20b9","Business Ach %","Old DD Demand \u20b9","Old DD Achievement \u20b9","Demand Ach Ratio","DJFM New Accts Collection Due \u20b9 (to Apr)","DJFM New Accts Collection Received \u20b9","New Accts Collection Ratio","Insurance Premium \u20b9","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." },
+        { name: "DDSM CONTEST", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","SM Name","Nov-26 Collection \u20b9","Club","DJFM Target \u20b9","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount \u20b9","Old DD Collection Eligible \u20b9","FD Renewal Eligible \u20b9","FD Premature Closure Deduction \u20b9","Total Eligible Business \u20b9","Business Ach %","Old DD Demand \u20b9","Old DD Achievement \u20b9","Demand Ach Ratio","DJFM New Accts Collection Due \u20b9 (to Apr)","DJFM New Accts Collection Received \u20b9","New Accts Collection Ratio","Insurance Premium \u20b9","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." },
+        { name: "DDTL CONTEST", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","TL Name","Nov-26 Collection \u20b9","Club","DJFM Target \u20b9","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount \u20b9","Old DD Collection Eligible \u20b9","FD Renewal Eligible \u20b9","FD Premature Closure Deduction \u20b9","Total Eligible Business \u20b9","Business Ach %","Old DD Demand \u20b9","Old DD Achievement \u20b9","Demand Ach Ratio","DJFM New Accts Collection Due \u20b9 (to Apr)","DJFM New Accts Collection Received \u20b9","New Accts Collection Ratio","Insurance Premium \u20b9","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." },
+        { name: "SMBG SM CONTEST", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","SM Name","Nov-26 Collection \u20b9","Club","DJFM Target \u20b9","Nov-26 Active SS Count","SS Target (DJFM)","New SS Onboarded","New RD+SMBG Accounts","Old RD+SMBG Collection Eligible \u20b9","FD Renewal Eligible \u20b9","FD Premature Closure Deduction \u20b9","Total Eligible Business \u20b9","Business Ach %","Old RD/SMBG Demand \u20b9","Old RD/SMBG Achievement \u20b9","Demand Ach Ratio","DJFM New Accts Collection Due \u20b9 (to Apr)","DJFM New Accts Collection Received \u20b9","New Accts Collection Ratio","Insurance Premium \u20b9","Active SS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹5L; Gold ₹5L to <₹10L; Diamond >₹10L. Targets: ₹50L / ₹60L / ₹1.20Cr. Active SS threshold: 40." },
+        { name: "RDTL CONTEST", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","TL Name","Nov-26 Collection \u20b9","Club","DJFM Target \u20b9","Nov-26 Active SS Count","SS Target (DJFM)","New SS Onboarded","New RD+SMBG Accounts","Old RD+SMBG Collection Eligible \u20b9","FD Renewal Eligible \u20b9","FD Premature Closure Deduction \u20b9","Total Eligible Business \u20b9","Business Ach %","Old RD/SMBG Demand \u20b9","Old RD/SMBG Achievement \u20b9","Demand Ach Ratio","DJFM New Accts Collection Due \u20b9 (to Apr)","DJFM New Accts Collection Received \u20b9","New Accts Collection Ratio","Insurance Premium \u20b9","Active SS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹5L; Gold ₹5L to <₹10L; Diamond >₹10L. Targets: ₹50L / ₹60L / ₹1.20Cr. Active SS threshold: 40." },
+        { name: "BO BOM & ABM CONTEST", group: "contests", headers: ["Zone","Region","Branch Code","Branch Name","Staff ID","Name","Role","Contest Target \u20b9","Business Actual Eligible \u20b9","Business Ach %","FD Premature Closure Deduction \u20b9","FD Renewal Eligible \u20b9","Insurance+Life Total \u20b9","Qualification Status","Remarks"], note: "For CASA RO, TASC RO, Wild Card, BO, BOM, ABM and BCM. Enter approved target and role-specific actuals." },
+        { name: "WILD CARD", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","Staff Name","Role","Contest Target \u20b9","Business Actual Eligible \u20b9","Business Ach %","FD Premature Closure Deduction \u20b9","FD Renewal Eligible \u20b9","Qualification Status","Remarks"], note: "For Wild Card entries. Enter approved target and role-specific actuals." },
+        { name: "BMMIS", group: "mis", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","BM Name","Club","Original DJFM Target \u20b9(Fin target)","Approved DJFM Target \u20b9(Contest target)","DJFM Business Actual \u20b9","Achievement %","Insurance Premium \u20b9(Tgt-2Lakh)","Insurance Policies(Tgt-16 Policies)","Active SS Count (Nov)","Active VS Count (Nov)","New SS Target","New SS Onboarded","New VS Target","New VS Onboarded","DDS Mix >20% as on Nov-26","Nov DDS Base Collection \u20b9","Till Mar-27 DDS Collection \u20b9","DDS Growth %","NTB TASC Accounts","BM Qualification Status","Remarks"], note: "BM club factors: Chairman 125%, Diamond 110%, Gold 100%, Silver 75%." },
+        { name: "BDO_MIS", group: "mis", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","BDO Name","Nov-26 Collection \u20b9","Club","DJFM Target \u20b9","Nov-26 Active SS Count","SS Target (DJFM)","New SS Onboarded","New RD+SMBG Accounts","Old RD+SMBG Collection Eligible \u20b9","FD Renewal Eligible \u20b9","FD Premature Closure Deduction \u20b9","Total Eligible Business \u20b9","Business Ach %","Old RD/SMBG Demand \u20b9","Old RD/SMBG Achievement \u20b9","Demand Ach Ratio","DJFM New Accts Collection Due \u20b9 (to Apr)","DJFM New Accts Collection Received \u20b9","New Accts Collection Ratio","Insurance Premium \u20b9","Active SS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹5L; Gold ₹5L to <₹10L; Diamond >₹10L. Active SS threshold: 40." },
+        { name: "BDE_MIS", group: "mis", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","BDE Name","Nov-26 Collection \u20b9","Club","DJFM Target \u20b9","Nov-26 Active VS Count","VS Target (DJFM)","New VS Onboarded","New DD Accounts","New Account Amount \u20b9","Old DD Collection Eligible \u20b9","FD Renewal Eligible \u20b9","FD Premature Closure Deduction \u20b9","Total Eligible Business \u20b9","Business Ach %","Old DD Demand \u20b9","Old DD Achievement \u20b9","Demand Ach Ratio","DJFM New Accts Collection Due \u20b9 (to Apr)","DJFM New Accts Collection Received \u20b9","New Accts Collection Ratio","Insurance Premium \u20b9","Active VS Exemption?","Final Status","Remarks"], note: "Club based on Nov-26 collection: Silver <₹7.5L; Gold ₹7.5L to <₹15L; Diamond >₹15L to ₹25L; Chairman >₹25L. Active VS threshold: 10." }
       ];
 
       const DEMO_ROWS = [
@@ -1231,6 +1261,8 @@
 
       function demoValue(header, row) {
         const k = header.trim().toLowerCase();
+        if (k === "zone") return row.zone || "ZONE-1";
+        if (k === "region") return row.region || "REGION-1";
         if (k === "district") return row.district;
         if (k === "branch code") return row.code;
         if (k === "branch name") return row.branch;
@@ -1418,6 +1450,47 @@
         return `<svg class="floating-star" style="left:${left}%;width:${size}px;height:${size}px;--dur:${dur}s;--delay:${delay}s;--peak:${peak};--star-color:${color};" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.1 7.9L22 12l-7.9 2.1L12 22l-2.1-7.9L2 12l7.9-2.1L12 2z"/></svg>`;
       }).join("");
 
+      let contestData = null; // {name,date,file_url,sheets}
+      let contestDataLoaded = false;
+
+      async function loadContestData() {
+        try {
+          const res = await fetch('/api/method/custom_report.custom_report.doctype.djfm_contest.djfm_contest.get_latest_djfm_contest_data', {credentials:'include'});
+          const json = await res.json();
+          contestData = json.message || null;
+        } catch (e) {
+          contestData = null;
+        }
+        contestDataLoaded = true;
+        const _ld = document.getElementById("lastDataDate");
+        const _lf = document.getElementById("lastDataFile");
+        if (_ld) _ld.textContent = (contestData && contestData.date) ? contestData.date : "—";
+        if (_lf) _lf.textContent = (contestData && contestData.file_url) ? String(contestData.file_url).split("/").pop() : "—";
+        render();
+      }
+
+      function normSheetName(s) {
+        return String(s || '').replace(/\s+/g, ' ').trim().toUpperCase();
+      }
+
+      function getSheetDataForSchema(schemaName) {
+        if (!contestData || !contestData.sheets) return null;
+        if (contestData.sheets[schemaName]) return contestData.sheets[schemaName];
+        const target = normSheetName(schemaName);
+        for (const k of Object.keys(contestData.sheets)) {
+          if (normSheetName(k) === target) return contestData.sheets[k];
+        }
+        return null;
+      }
+
+      function getCell(rowObj, header) {
+        const h = String(header || '').trim().toLowerCase();
+        for (const key of Object.keys(rowObj)) {
+          if (String(key).trim().toLowerCase() === h) return rowObj[key];
+        }
+        return '';
+      }
+
       function render() {
         const schema = currentIndex >= 0 ? SCHEMAS[currentIndex] : null;
         const rows = getFilteredRows();
@@ -1432,6 +1505,7 @@
         tableWrap.hidden = !schema;
         overviewTools.hidden = !!schema;
         exportBtn.hidden = !schema;
+        if (importSection) importSection.hidden = !!schema;
         floatingStars.hidden = !!schema;
         tableCard.classList.toggle("frameless", !schema);
 
@@ -1453,25 +1527,41 @@
           </div>`;
 
         if (schema) {
-          const qualifiedCount = rows.filter((r) => r.status === "Qualified").length;
-          const pendingCount = rows.length - qualifiedCount;
+          const sheetData = getSheetDataForSchema(schema.name);
+          const useSheet = !!(sheetData && sheetData.rows && sheetData.rows.length);
+          const sourceRows = useSheet ? sheetData.rows : rows.map((r) => schema.headers.map((h) => demoValue(h, r)));
+          visibleHeaders = useSheet ? (sheetData.headers && sheetData.headers.length ? sheetData.headers : schema.headers) : schema.headers;
+          visibleRows = sourceRows.map((r) => visibleHeaders.map((_, i) => (r[i] ?? "")));
+
+          const statusIdx = visibleHeaders.findIndex((h) => /status|qualification/i.test(String(h)));
+          let qualifiedCount = 0;
+          let pendingCount = 0;
+          if (statusIdx >= 0) {
+            visibleRows.forEach((r) => {
+              const sv = String(r[statusIdx] || "").toLowerCase();
+              if (sv.includes("qualif")) qualifiedCount++;
+              else if (sv.includes("pending") || sv.includes("not qualif") || sv.includes("review")) pendingCount++;
+            });
+          } else if (!useSheet) {
+            qualifiedCount = rows.filter((r) => r.status === "Qualified").length;
+            pendingCount = rows.length - qualifiedCount;
+          }
+
           kpiGrid.innerHTML = [
-            kpiCard("Sample records", rows.length, "Filtered rows", '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'),
-            kpiCard("Qualified (demo)", qualifiedCount, "Meeting criteria", '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'),
-            kpiCard("Pending (demo)", pendingCount, "Action needed", '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'),
-            kpiCard("MIS columns", schema.headers.length, "Tracked fields", '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M9 21V9"/></svg>')
+            kpiCard(useSheet ? "Records" : "Sample records", visibleRows.length, useSheet ? (contestData && contestData.name ? contestData.name : "From uploaded sheet") : "Filtered rows", '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>'),
+            kpiCard(useSheet ? "Qualified" : "Qualified (demo)", qualifiedCount, "Meeting criteria", '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>'),
+            kpiCard(useSheet ? "Pending/Other" : "Pending (demo)", pendingCount, "Action needed", '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'),
+            kpiCard("MIS columns", visibleHeaders.length, "Tracked fields", '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M9 21V9"/></svg>')
           ].join("");
 
-          visibleHeaders = schema.headers;
-          visibleRows = rows.map((r) => schema.headers.map((h) => demoValue(h, r)));
-          rowCount.textContent = `${visibleRows.length} records · ${visibleHeaders.length} columns · Scroll horizontally for full MIS`;
+          rowCount.textContent = `${visibleRows.length} records · ${visibleHeaders.length} columns · ${useSheet ? "Source: DJFM Contest file" : "Scroll horizontally for full MIS"}`;
           reportTable.innerHTML = `<thead><tr>${visibleHeaders.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${
             visibleRows.length
               ? visibleRows.map((r) => `<tr>${r.map((v) => {
-                  const s = String(v);
-                  if (s.includes("Qualified (demo)")) return `<td><span class="badge good">${esc(s)}</span></td>`;
-                  if (s.includes("Pending (demo)")) return `<td><span class="badge warn">${esc(s)}</span></td>`;
-                  const isNum = s.startsWith("₹") || /^\d+(\.\d+)?%?$/.test(s);
+                  const s = String(v ?? "");
+                  if (s.toLowerCase().includes("qualified") && !s.toLowerCase().includes("not")) return `<td><span class="badge good">${esc(s)}</span></td>`;
+                  if (s.toLowerCase().includes("pending") || s.toLowerCase().includes("not qualified") || s.toLowerCase().includes("review")) return `<td><span class="badge warn">${esc(s)}</span></td>`;
+                  const isNum = typeof v === "number" || /^₹?-?\d[\d,]*(\.\d+)?%?$/.test(s);
                   return `<td class="${isNum ? "num" : ""}">${esc(s)}</td>`;
                 }).join("")}</tr>`).join("")
               : `<tr><td colspan="${visibleHeaders.length}" style="text-align:center;color:var(--ink-gray-5);padding:24px;">No matching records</td></tr>`
@@ -1509,6 +1599,85 @@
       document.getElementById("resetBtn").addEventListener("click", () => {
         [fDistrict, fBranch, fClub, fStatus, fSearch].forEach((el) => { el.value = ""; });
         render();
+      });
+
+      // Import (dashboard section)
+      const importFileInput = document.getElementById("importFileInput");
+      const importSelectedFileName = document.getElementById("importSelectedFileName");
+      const importSaveStatus = document.getElementById("importSaveStatus");
+      const importSelectBtn = document.getElementById("importSelectBtn");
+      const importSaveBtn = document.getElementById("importSaveBtn");
+      const importSection = document.getElementById("importSection");
+      const lastDataDate = document.getElementById("lastDataDate");
+      const lastDataFile = document.getElementById("lastDataFile");
+      let selectedImportFile = null;
+      function getTodayDateStr() {
+        const d = new Date();
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const dd = String(d.getDate()).padStart(2, "0");
+        return `${yyyy}-${mm}-${dd}`;
+      }
+      function updateLastDataInfo() {
+        if (lastDataDate) lastDataDate.textContent = (contestData && contestData.date) ? contestData.date : "—";
+        if (lastDataFile) {
+          const name = contestData && contestData.file_url ? String(contestData.file_url).split("/").pop() : (contestData && contestData.name ? contestData.name : "—");
+          lastDataFile.textContent = name || "—";
+        }
+      }
+      importSelectBtn.addEventListener("click", () => { importFileInput.click(); });
+
+      importFileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        selectedImportFile = file;
+        importSelectedFileName.textContent = file.name;
+        importSaveBtn.disabled = false;
+        importSaveBtn.style.display = "";
+        importSaveStatus.style.display = "none";
+        importSaveStatus.textContent = "";
+      });
+
+      importSaveBtn.addEventListener("click", async () => {
+        if (!selectedImportFile) return;
+        importSaveBtn.disabled = true;
+        importSaveStatus.style.display = "block";
+        importSaveStatus.style.color = "var(--ink-gray-6)";
+        importSaveStatus.textContent = "Saving record...";
+        try {
+          const csrf = (window.frappe && window.frappe.csrf_token) || window.csrf_token || ((document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/) || [])[1] || "");
+          const form = new FormData();
+          form.append("file", selectedImportFile, selectedImportFile.name);
+          form.append("date", getTodayDateStr());
+          const res = await fetch("/api/method/custom_report.custom_report.doctype.djfm_contest.djfm_contest.upload_and_save_djfm_contest", {
+            method: "POST",
+            body: form,
+            credentials: "include",
+            headers: csrf ? { "X-Frappe-CSRF-Token": csrf, "Accept": "application/json" } : { "Accept": "application/json" }
+          });
+          const json = await res.json();
+          if (!res.ok) {
+            let msg = json._server_messages || json.message || json.exc || "Could not save record";
+            if (typeof msg === "string" && msg.trim().startsWith("[")) {
+              try { const arr = JSON.parse(msg); msg = (arr[0] && JSON.parse(arr[0]).message) || arr[0] || msg; } catch (e) {}
+            }
+            throw new Error(typeof msg === "string" ? msg : JSON.stringify(msg));
+          }
+          const saved = json.message || {};
+          importSaveStatus.style.color = "var(--good)";
+          importSaveStatus.textContent = "Saved: " + (saved.name || "DJFM Contest record");
+          selectedImportFile = null;
+          importSelectedFileName.textContent = "No file selected";
+          importSaveBtn.style.display = "none";
+          importSaveBtn.disabled = true;
+          importFileInput.value = "";
+          await loadContestData();
+          updateLastDataInfo();
+        } catch (err) {
+          importSaveStatus.style.color = "#dc2626";
+          importSaveStatus.textContent = "Error: " + (err && err.message ? err.message : err);
+          importSaveBtn.disabled = !selectedImportFile;
+        }
       });
 
       // CSV Export
@@ -1602,6 +1771,7 @@
       });
 
       render();
+      loadContestData();
 
       const splashScreen = document.getElementById("splashScreen");
       if (splashScreen) {
