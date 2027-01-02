@@ -2698,6 +2698,9 @@ def get_book_position_only_data(selected_date=None):
             "share_book": agg["share_book"],
         })
 
+    # Apply report permission filters (zone/region/district/sol), same as other dashboard APIs
+    perms = get_user_report_permissions(frappe.session.user)
+    rows = _apply_report_prefs_filter(rows, perms)
     return rows
 
 @frappe.whitelist()
