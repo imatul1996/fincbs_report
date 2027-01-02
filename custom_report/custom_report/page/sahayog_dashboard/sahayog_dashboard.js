@@ -10107,6 +10107,7 @@ const collapsed = !self.plCollapsed || self.plCollapsed[sch.schedule_number] !==
 				searchTerm: "",
 				allExpanded: false,
 				selectedMisZones: [],
+				staffFilter: "all",
 				selectedStaffRows: {},
 				rankMode: false,
 				rankLimit: 10,
@@ -10130,6 +10131,14 @@ const collapsed = !self.plCollapsed || self.plCollapsed[sch.schedule_number] !==
 								<div class="btn-group mis-format-toggle" role="group">
 									<button type="button" class="btn btn-sm mis-format-btn ${dashboardInstance.state.formatMode === 'number' ? 'active' : ''}" data-format="number" style="background: ${dashboardInstance.state.formatMode === 'number' ? '#417d81' : '#e2e8f0'}; color: ${dashboardInstance.state.formatMode === 'number' ? 'white' : '#475569'}; border: none; padding: 4px 10px; font-size: 12px; font-weight: 600; border-radius: 4px 0 0 4px; cursor: pointer;">Numbers</button>
 									<button type="button" class="btn btn-sm mis-format-btn ${dashboardInstance.state.formatMode === 'words' ? 'active' : ''}" data-format="words" style="background: ${dashboardInstance.state.formatMode === 'words' ? '#417d81' : '#e2e8f0'}; color: ${dashboardInstance.state.formatMode === 'words' ? 'white' : '#475569'}; border: none; padding: 4px 10px; font-size: 12px; font-weight: 600; border-radius: 0 4px 4px 0; cursor: pointer;">Words</button>
+								</div>
+							</div>
+							<div style="display: flex; align-items: center; gap: 6px;">
+								<span style="font-weight: bold; color: #0d1b2a; font-size: 13px; white-space: nowrap;">Show:</span>
+								<div class="btn-group mis-staff-filter-toggle" role="group">
+									<button type="button" class="btn btn-sm mis-staff-filter-btn ${self.staffFilter === 'all' ? 'active' : ''}" data-staff-filter="all" style="background: ${self.staffFilter === 'all' ? '#417d81' : '#e2e8f0'}; color: ${self.staffFilter === 'all' ? 'white' : '#475569'}; border: none; padding: 4px 10px; font-size: 12px; font-weight: 600; border-radius: 4px 0 0 4px; cursor: pointer;">All</button>
+									<button type="button" class="btn btn-sm mis-staff-filter-btn ${self.staffFilter === 'bdo' ? 'active' : ''}" data-staff-filter="bdo" style="background: ${self.staffFilter === 'bdo' ? '#417d81' : '#e2e8f0'}; color: ${self.staffFilter === 'bdo' ? 'white' : '#475569'}; border: none; padding: 4px 10px; font-size: 12px; font-weight: 600; cursor: pointer;">BDO</button>
+									<button type="button" class="btn btn-sm mis-staff-filter-btn ${self.staffFilter === 'bde' ? 'active' : ''}" data-staff-filter="bde" style="background: ${self.staffFilter === 'bde' ? '#417d81' : '#e2e8f0'}; color: ${self.staffFilter === 'bde' ? 'white' : '#475569'}; border: none; padding: 4px 10px; font-size: 12px; font-weight: 600; border-radius: 0 4px 4px 0; cursor: pointer;">BDE</button>
 								</div>
 							</div>
 							<div style="font-size: 12px; font-weight: 700; color: #417d81; background: rgba(65,125,129,0.08); padding: 5px 12px; border-radius: 6px;" id="mis-sp-records-count"></div>
@@ -10294,6 +10303,16 @@ const collapsed = !self.plCollapsed || self.plCollapsed[sch.schedule_number] !==
 					});
 					if (self.selectedMisZones && self.selectedMisZones.length > 0) {
 						list = list.filter(r => self.selectedMisZones.includes(r.zone));
+					}
+					if (self.staffFilter && self.staffFilter !== "all") {
+						const staffFilter = String(self.staffFilter).toLowerCase();
+						list = list.filter(row => {
+							const r = String(row.role || "").trim().toUpperCase();
+							const d = String(row.designation || "").trim().toUpperCase();
+							if (staffFilter === "bde") return r === "BDE" || d === "BUSINESS DEVELOPMENT EXECUTIVE" || d === "BDE";
+							if (staffFilter === "bdo") return r === "BDO" || d === "BLOCK DEVELOPMENT OFFICER" || d === "BDO";
+							return true;
+						});
 					}
 					if (self.searchTerm) {
 						const q = self.searchTerm.toLowerCase().trim();
@@ -10835,6 +10854,24 @@ const collapsed = !self.plCollapsed || self.plCollapsed[sch.schedule_number] !==
 							self.renderKPI(container.find("#mis-sp-kpi-container"), dashboardInstance);
 							self.renderMisTable(container.find("#mis-sp-table-container"), dashboardInstance);
 						}, 250);
+					});
+
+					container.off("click", ".mis-staff-filter-btn").on("click", ".mis-staff-filter-btn", function () {
+						const filter = $(this).data("staff-filter");
+						self.staffFilter = filter;
+						self.rankLimit = 10;
+						self.currentPage = 1;
+						container.find(".mis-staff-filter-btn").each(function () {
+							const active = $(this).data("staff-filter") === filter;
+							$(this).toggleClass("active", active).css({
+								background: active ? "#417d81" : "#e2e8f0",
+								color: active ? "white" : "#475569"
+							});
+						});
+						const filtered = self.getFilteredData();
+						container.find("#mis-sp-records-count").text(`${filtered.length} Staff`);
+						self.renderKPI(container.find("#mis-sp-kpi-container"), dashboardInstance);
+						self.renderMisTable(container.find("#mis-sp-table-container"), dashboardInstance);
 					});
 
 					container.off("change", "#mis-sp-rank-mode").on("change", "#mis-sp-rank-mode", function () {
