@@ -1234,6 +1234,9 @@
   </div>
 
   <script>
+    window.csrf_token = {{ (csrf_token or "") | tojson }};
+  </script>
+  <script>
     (function () {
       const SCHEMAS = [
         { name: "NEW STAFFS IN EXISTING BRANCH", group: "contests", headers: ["Zone","Region","District","Branch Code","Branch Name","Staff ID","Name","Club","Original DJFM Target \u20b9(Fin target)","Approved DJFM Target \u20b9(Contest target)","DJFM Business Actual \u20b9","Old collection","Total fd collection","Qualification Status","Remarks"], note: "BM club factors: Chairman 125%, Diamond 110%, Gold 100%, Silver 75%. Approved branch target overrides should be entered where higher target applies." },
@@ -1662,10 +1665,11 @@
         importSaveStatus.style.color = "var(--ink-gray-6)";
         importSaveStatus.textContent = "Saving record...";
         try {
-          const csrf = (window.frappe && window.frappe.csrf_token) || window.csrf_token || ((document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/) || [])[1] || "");
+          const csrf = window.csrf_token || (window.frappe && window.frappe.csrf_token) || ((document.cookie.match(/(?:^|;\s*)csrf_token=([^;]+)/) || [])[1] || "");
           const form = new FormData();
           form.append("file", selectedImportFile, selectedImportFile.name);
           form.append("date", getTodayDateStr());
+          if (csrf) form.append("csrf_token", csrf);
           const res = await fetch("/api/method/custom_report.custom_report.doctype.djfm_contest.djfm_contest.upload_and_save_djfm_contest", {
             method: "POST",
             body: form,
